@@ -1,0 +1,138 @@
+/* ===== CUENTA / HISTORIAL ===== */
+.account-layout {
+  display: flex;
+  flex: 1;
+  gap: 20px;
+  padding: 20px;
+  align-items: stretch;
+}
+
+.account-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.account-info,
+.account-history {
+  padding: 20px;
+  background-color: white;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.account-info h2,
+.account-history h2 {
+  margin-top: 0;
+  margin-bottom: 12px;
+  color: var(--primary-dark);
+  text-align: center;
+}
+
+.logout-btn {
+  display: block;
+  width: 100%;
+  margin-top: 16px;
+  padding: 10px 0;
+  background: transparent;
+  border: 1px solid #dc2626;
+  color: #dc2626;
+  font-family: 'Poppins', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: background 0.2s, color 0.2s;
+}
+
+.logout-btn:hover {
+  background: #dc2626;
+  color: white;
+}
+
+.account-history {
+  flex: 1;
+}
+
+/* ===== TARJETA DE PEDIDO ===== */
+.account-order {
+  margin-bottom: 12px;
+  padding: 14px 16px;
+  background-color: var(--background);
+  border-left: 4px solid var(--green);
+  border-radius: 10px;
+}
+
+.account-order__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.account-order__number {
+  color: var(--primary-dark);
+  font-weight: bold;
+}
+
+.account-order__date {
+  color: #64748B;
+  font-size: 12px;
+}
+
+.account-order__detail p {
+  margin: 0 0 8px 0;
+  color: #475569;
+  font-size: 13px;
+}
+
+.account-order__user {
+  color: var(--primary-dark);
+  font-weight: 600;
+}
+
+.account-order__meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.account-order__total {
+  color: var(--primary);
+  font-weight: bold;
+}
+
+.account-order__discount {
+  color: #16a34a;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.account-order__status {
+  padding: 3px 10px;
+  background: var(--light-blue);
+  color: var(--primary-dark);
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 12px;
+}
+
+/* ===== RESPONSIVE CUENTA ===== */
+@media (max-width: 768px) {
+  .account-layout {
+    flex-direction: column;
+    padding: 12px;
+  }
+
+  .account-order__head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .account-order__meta {
+    flex-wrap: wrap;
+  }
+}

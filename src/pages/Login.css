@@ -1,0 +1,125 @@
+/* ===== PÁGINA DE LOGIN / REGISTRO ===== */
+.login-page {
+  position: relative;
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  background: linear-gradient(135deg, var(--primary-dark), var(--primary) 70%, var(--aqua));
+}
+
+.login-back {
+  position: absolute;
+  top: 20px;
+  left: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  background-color: rgba(255, 255, 255, 0.15);
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 8px;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.login-back:hover {
+  background-color: rgba(255, 255, 255, 0.28);
+  transform: translateX(-2px);
+}
+
+.login-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 380px;
+  max-width: 100%;
+  padding: 40px 36px;
+  background-color: white;
+  text-align: center;
+  border-radius: 20px;
+  box-shadow: 0 8px 24px rgba(15, 39, 68, 0.35);
+  transform: translateY(-40px);
+}
+
+.login-card h2 {
+  margin-bottom: 8px;
+  color: var(--primary-dark);
+  font-size: 24px;
+}
+
+.login-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.email,
+.password,
+.fullname {
+  padding: 14px;
+  background-color: var(--background);
+  border: 1px solid var(--background);
+  color: var(--text);
+  font-size: 15px;
+  border-radius: 8px;
+}
+
+.email:focus,
+.password:focus,
+.fullname:focus {
+  background-color: white;
+  border-color: var(--primary);
+  outline: none;
+}
+
+.btn_login,
+.btn_register {
+  padding: 14px 16px;
+  border: none;
+  background: linear-gradient(135deg, var(--primary), var(--light-blue));
+  color: white;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn_login:hover,
+.btn_register:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(44, 132, 255, 0.4);
+}
+
+.login-card p {
+  font-size: 14px;
+}
+
+.login-error {
+  color: #dc2626;
+}
+
+.login-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.login-link:hover {
+  text-decoration: underline;
+}
+
+/* ===== RESPONSIVE LOGIN ===== */
+@media (max-width: 480px) {
+  .login-card {
+    padding: 28px 22px;
+  }
+}
