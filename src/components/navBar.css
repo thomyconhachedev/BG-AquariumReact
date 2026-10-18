@@ -1,0 +1,131 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+
+:root {
+  --primary-dark: #0F2744;
+  --primary: #2C84FF;
+  --aqua: #26B8D4;
+  --green: #2ECF5F;
+  --orange: #FF7A1A;
+  --light-blue: #62C6E8;
+
+  --background: #F1F5F9;
+  --text: #1E293B;
+}
+
+/* ===== NAV ===== */
+.nav-list {
+  display: flex;
+  align-items: center;
+  padding: 15px 20px;
+  background-color: var(--primary-dark);
+  border-radius: 20px;
+  margin: 20px;
+  font-family: 'Poppins', sans-serif;
+  box-sizing: border-box;
+}
+
+.nav-list ul {
+  display: flex;
+  list-style: none;
+  gap: 20px;
+  padding: 0;
+  margin: 0;
+}
+
+.nav-list a {
+  text-decoration: none;
+  color: white;
+  font-weight: bold;
+}
+
+.nav-logo {
+  font-size: 20px;
+  margin-right: 24px;
+  color: var(--light-blue) !important;
+  font-weight: bold;
+}
+
+.search-box {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+}
+
+.busqueda {
+  border-radius: 8px;
+  border: none;
+  padding: 8px 12px;
+}
+
+.btn_busqueda {
+  border-radius: 8px;
+  border: none;
+  padding: 8px 16px;
+  background-color: var(--primary);
+  color: white;
+  cursor: pointer;
+}
+
+/* ===== NAV CARRITO ===== */
+.cart-icon {
+  text-decoration: none;
+  font-size: 22px;
+  position: relative;
+  margin-left: 12px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  line-height: 1;
+  color: inherit;
+  cursor: pointer;
+}
+
+.cart-badge {
+  position: absolute;
+  top: -6px;
+  right: -10px;
+  background-color: var(--orange);
+  color: white;
+  font-size: 11px;
+  font-weight: bold;
+  min-width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+}
+
+/* ===== RESPONSIVE NAV (MÓVILES) ===== */
+@media (max-width: 768px) {
+  .nav-list {
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 12px;
+    padding: 14px 16px;
+  }
+
+  .nav-list ul {
+    order: 3;
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: center;
+  }
+
+  .search-box {
+    order: 4;
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .search-box .busqueda {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .cart-icon {
+    margin-left: auto;
+  }
+}
