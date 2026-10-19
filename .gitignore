@@ -24,3 +24,4 @@ dist-ssr
 *.sw?
 GUIA-REACT-BOOTSTRAP.md
 DOCUMENTACION.md
+coverage/
