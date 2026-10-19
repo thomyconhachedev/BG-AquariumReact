@@ -1,4 +1,3 @@
-import { describe, it, expect } from 'vitest'
 import { formatPrice, computePricing, getProductKey } from './pricing'
 
 describe('formatPrice', () => {

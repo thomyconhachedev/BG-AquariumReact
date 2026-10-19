@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { NavBarComponent } from './navBar'
+import CartDrawer from './cartDrawer'
 import { BrowserRouter } from 'react-router-dom'
 import { CartProvider } from '../contexts/CartContext'
 import { AuthProvider } from '../contexts/AuthContext'
@@ -89,5 +90,44 @@ describe('NavBarComponent', () => {
     )
     const button = getByRole('button', { name: /buscar/i })
     expect(button).toBeTruthy()
+  })
+
+  it('al enviar el buscador navega a /shop con la query ingresada', async () => {
+    const user = userEvent.setup()
+    const { getByPlaceholderText, getByRole } = render(
+      <BrowserRouter>
+        <AuthProvider>
+          <CartProvider>
+            <NavBarComponent />
+          </CartProvider>
+        </AuthProvider>
+      </BrowserRouter>
+    )
+    await user.type(getByPlaceholderText('Buscar...'), 'betta')
+    await user.click(getByRole('button', { name: /buscar/i }))
+
+    expect(window.location.pathname).toBe('/shop')
+    expect(window.location.search).toBe('?q=betta')
+
+    window.history.replaceState(null, '', '/')
+  })
+
+  it('al hacer clic en el carrito abre el CartDrawer (estado compartido por contexto)', async () => {
+    const user = userEvent.setup()
+    const { container, getByLabelText } = render(
+      <BrowserRouter>
+        <AuthProvider>
+          <CartProvider>
+            <NavBarComponent />
+            <CartDrawer />
+          </CartProvider>
+        </AuthProvider>
+      </BrowserRouter>
+    )
+    expect(container.querySelector('.cart-open')).toBeNull()
+
+    await user.click(getByLabelText('Abrir carrito'))
+
+    expect(container.querySelector('.cart-open')).toBeTruthy()
   })
 })
