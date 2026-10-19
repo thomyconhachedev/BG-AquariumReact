@@ -57,14 +57,14 @@ function Login() {
           <form onSubmit={handleLogin}>
             <h2>Iniciar sesión</h2>
             <input
-              className="email"
+              className="email form-control"
               type="email"
               placeholder="Correo..."
               value={email}
               onChange={(event) => setEmail(event.target.value)}
             />
             <input
-              className="password"
+              className="password form-control"
               type="password"
               placeholder="Contraseña..."
               value={password}
@@ -92,21 +92,21 @@ function Login() {
           <form onSubmit={handleRegister}>
             <h2>Registrarse</h2>
             <input
-              className="email"
+              className="email form-control"
               type="email"
               placeholder="Correo..."
               value={email}
               onChange={(event) => setEmail(event.target.value)}
             />
             <input
-              className="fullname"
+              className="fullname form-control"
               type="text"
               placeholder="Nombre completo..."
               value={nombre}
               onChange={(event) => setNombre(event.target.value)}
             />
             <input
-              className="password"
+              className="password form-control"
               type="password"
               placeholder="Contraseña..."
               value={password}

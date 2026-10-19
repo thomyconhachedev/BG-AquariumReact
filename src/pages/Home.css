@@ -10,7 +10,7 @@
 
 /* ===== HERO ===== */
 .hero {
-  padding: 60px 20px 40px;
+  padding: 60px 0 40px;
   text-align: center;
 }
 
@@ -45,7 +45,7 @@
 
 /* ===== SECCIONES ===== */
 .section {
-  padding: 40px 20px;
+  padding: 40px 0;
 }
 
 .section__title {
@@ -62,15 +62,7 @@
 }
 
 /* ===== CATEGORÍAS ===== */
-.category-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
-  justify-content: center;
-}
-
 .category-card {
-  width: 200px;
   padding: 24px;
   background-color: white;
   color: var(--text);
@@ -101,15 +93,7 @@
 }
 
 /* ===== VENTAJAS ===== */
-.feature-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
-  justify-content: center;
-}
-
 .feature-card {
-  width: 240px;
   padding: 24px;
   background-color: white;
   text-align: center;
@@ -149,10 +133,6 @@
 }
 
 .about__row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
-  justify-content: center;
   margin-top: 20px;
 }
 
@@ -172,15 +152,7 @@
 }
 
 /* ===== TESTIMONIOS ===== */
-.testimonial-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
-  justify-content: center;
-}
-
 .testimonial-card {
-  width: 280px;
   padding: 20px 24px;
   background-color: white;
   border-radius: 12px;
@@ -202,7 +174,7 @@
 /* ===== RESPONSIVE HOME ===== */
 @media (max-width: 600px) {
   .hero {
-    padding: 40px 16px 28px;
+    padding: 40px 0 28px;
   }
 
   .hero h1 {
@@ -214,18 +186,11 @@
   }
 
   .section {
-    padding: 32px 16px;
+    padding: 32px 0;
   }
 
   .section__title {
     font-size: 24px;
-  }
-
-  .category-card,
-  .feature-card,
-  .testimonial-card {
-    width: 100%;
-    max-width: 340px;
   }
 
   .about {
