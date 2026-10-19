@@ -9,10 +9,12 @@ Migración a **React + Vite** del sitio estático BG Aquarium (HTML + CSS + JS v
 - Bootstrap 5 + `react-bootstrap`
 - CSS puro global: un `.css` por componente/página, importado desde su `.jsx`
 - Lint: `oxlint`
+- Testing: **Jasmine + Karma** (navegador real) + React Testing Library; cobertura V8
 
 ## Requisitos
 
 - Node.js 20+ y npm
+- Google Chrome instalado (Karma lo usa en modo Headless)
 
 ## Scripts
 
@@ -22,7 +24,21 @@ npm run dev      # servidor de desarrollo (Vite, HMR)
 npm run build    # build de producción → dist/
 npm run preview  # previsualizar el build de producción
 npm run lint     # análisis estático (oxlint)
+npm test         # pruebas unitarias (Jasmine + Karma, ejecución única)
+npm run test:watch    # pruebas en modo watch
+npm run test:coverage # informe de cobertura → coverage/
 ```
+
+## Testing
+
+Las pruebas unitarias corren sobre **Jasmine + Karma** en Google Chrome (Headless),
+usando **React Testing Library** y `user-event` para el DOM y las interacciones.
+
+- Suite: **123 pruebas** en 22 archivos `*.test.jsx` junto a su módulo.
+- Cobertura global: **93,89%** → ver **[INFORME-COBERTURA.md](./INFORME-COBERTURA.md)**.
+- Utilidades de mock/spy compartidas: `test-support/mocks.js`; helper de render: `test-support/renderWithProviders.jsx`.
+- Configuración de Karma: `karma.conf.cjs`.
+
 
 ## Estructura
 
@@ -41,6 +57,11 @@ src/
   utils/             # pricing.js (formatPrice, computePricing), stock.js
   styles/            # main.css (CSS original, NO importado)
   index.css          # estilos globales base
+
+test-support/        # mocks.js (spies y mock de Web Storage) + renderWithProviders.jsx
+karma.conf.cjs       # configuración de Jasmine + Karma
+ERS.md               # Especificación de Requisitos del Software
+INFORME-COBERTURA.md # Informe de cobertura de testing
 ```
 
 ## Persistencia (mismas claves que el original)
