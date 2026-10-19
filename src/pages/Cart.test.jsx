@@ -2,7 +2,6 @@ import { fireEvent } from '@testing-library/react'
 import { Routes, Route } from 'react-router-dom'
 import Cart from './Cart'
 import { renderWithProviders } from '../../test-support/renderWithProviders'
-import { createSpy } from '../../test-support/mocks'
 
 const ITEM = {
   name: 'Pez Betta (Negro) - Macho',
@@ -38,18 +37,13 @@ function fillShipping(getByPlaceholderText) {
 }
 
 describe('Cart', () => {
-  const originalAlert = window.alert
   const originalScrollTo = window.scrollTo
-  let alertSpy
 
   beforeEach(() => {
-    alertSpy = createSpy()
-    window.alert = alertSpy
     window.scrollTo = () => {}
   })
 
   afterEach(() => {
-    window.alert = originalAlert
     window.scrollTo = originalScrollTo
     sessionStorage.clear()
     localStorage.clear()
@@ -90,11 +84,15 @@ describe('Cart', () => {
   })
 
   it('exige los datos de envío antes de confirmar', () => {
-    const { getByText } = renderCart({ cart: [ITEM] })
+    const { getByText, queryByText } = renderCart({ cart: [ITEM] })
 
     fireEvent.click(getByText('Finalizar compra'))
 
-    expect(alertSpy.callCount()).toBe(1)
+    expect(getByText('BG-Aquarium')).toBeTruthy()
+    expect(getByText('Completa los datos de envío para continuar.')).toBeTruthy()
+
+    fireEvent.click(getByText('Entendido'))
+    expect(queryByText('Completa los datos de envío para continuar.')).toBeNull()
   })
 
   it('bloquea la compra si el stock no alcanza para lo pedido', () => {
@@ -114,7 +112,6 @@ describe('Cart', () => {
 
     fireEvent.click(getByText('Volver a la tienda'))
     expect(getByText('Inicia sesión')).toBeTruthy()
-    expect(alertSpy.wasCalled()).toBe(false)
   })
 
   it('crea el pedido, descuenta stock, vacía el carrito y navega a la tienda', () => {

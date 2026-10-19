@@ -25,6 +25,7 @@ export default function Cart() {
   const [successSummary, setSuccessSummary] = useState(null)
   const [stockErrors, setStockErrors] = useState([])
   const [loginRequired, setLoginRequired] = useState(false)
+  const [shippingError, setShippingError] = useState(false)
 
   const pricing = computePricing(cart)
   const totalItems = cart.reduce((sum, item) => sum + item.qty, 0)
@@ -79,7 +80,7 @@ export default function Cart() {
       return
     }
     if (!form.nombre.trim() || !form.email.trim() || !form.direccion.trim()) {
-      alert('Completa los datos de envío para continuar.')
+      setShippingError(true)
       return
     }
     const number = orders.length + 1
@@ -275,6 +276,23 @@ export default function Cart() {
               type="button"
               className="cart-success__btn"
               onClick={() => setStockErrors([])}
+            >
+              Entendido
+            </button>
+          </div>
+        </div>
+      )}
+
+      {shippingError && (
+        <div className="cart-success">
+          <div className="cart-success__card">
+            <div className="cart-success__icon cart-success__icon--error">!</div>
+            <h2>BG-Aquarium</h2>
+            <p>Completa los datos de envío para continuar.</p>
+            <button
+              type="button"
+              className="cart-success__btn"
+              onClick={() => setShippingError(false)}
             >
               Entendido
             </button>
