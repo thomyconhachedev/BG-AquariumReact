@@ -25,7 +25,6 @@ export function NavBarComponent() {
         <li><Link to="/">Home</Link></li>
         <li><Link to="/shop">Shop</Link></li>
         <li><Link to="/#nosotros">Nosotros</Link></li>
-        <li><Link to="/#feedback">Feedback</Link></li>
         <li><a href="#contacto">Contacto</a></li>
         {isAdmin ? (
           <li><Link to="/admin">Admin</Link></li>
