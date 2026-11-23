@@ -40,6 +40,10 @@ module.exports = function (config) {
       sourcemap: 'inline',
       singleBundle: false,
       define: { 'process.env.NODE_ENV': '"test"' },
+      // src/api/authApi.js lee import.meta.env para VITE_API_URL; bajo esbuild
+      // (formato iife) import.meta se vacía y el código cae al fallback. Se
+      // silencia solo ese aviso para no ensuciar la salida de las pruebas.
+      logOverride: { 'empty-import-meta': 'silent' },
       plugins: [resolveJsxTestEntryPlugin],
       loader: {
         '.css': 'empty',
