@@ -15,10 +15,10 @@ function Login() {
   const location = useLocation();
   const from = location.state?.from?.pathname || '/cuenta';
 
-  const handleLogin = (event) => {
+  const handleLogin = async (event) => {
     event.preventDefault();
     setError('');
-    const result = login(email, password);
+    const result = await login(email, password);
     if (!result.success) {
       setError(result.error);
       return;
@@ -36,10 +36,10 @@ function Login() {
     navigate(target, { replace: true });
   };
 
-  const handleRegister = (event) => {
+  const handleRegister = async (event) => {
     event.preventDefault();
     setError('');
-    const result = register({ nombre, email, password });
+    const result = await register({ nombre, email, password });
     if (!result.success) {
       setError(result.error);
       return;
