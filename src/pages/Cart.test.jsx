@@ -2,6 +2,7 @@ import { fireEvent } from '@testing-library/react'
 import { Routes, Route } from 'react-router-dom'
 import Cart from './Cart'
 import { renderWithProviders } from '../../test-support/renderWithProviders'
+import { makeSession } from '../../test-support/mocks'
 
 const ITEM = {
   name: 'Pez Betta (Negro) - Macho',
@@ -16,7 +17,7 @@ function seed({ cart = [], stock = { 'betta-negro': 10 }, session = null } = {})
   sessionStorage.setItem('bg_cart', JSON.stringify(cart))
   sessionStorage.setItem('bg_stock', JSON.stringify(stock))
   localStorage.clear()
-  if (session) localStorage.setItem('sesionActiva', JSON.stringify(session))
+  if (session) localStorage.setItem('sesionActiva', JSON.stringify(makeSession(session)))
 }
 
 function renderCart({ cart, stock, session } = {}) {

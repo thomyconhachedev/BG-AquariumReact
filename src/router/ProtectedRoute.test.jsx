@@ -1,10 +1,11 @@
 import { Routes, Route } from 'react-router-dom'
 import { ProtectedRoute } from './ProtectedRoute'
 import { renderWithProviders } from '../../test-support/renderWithProviders'
+import { makeSession } from '../../test-support/mocks'
 
 function renderProtected({ role, session, path = '/privada' } = {}) {
   localStorage.clear()
-  if (session) localStorage.setItem('sesionActiva', JSON.stringify(session))
+  if (session) localStorage.setItem('sesionActiva', JSON.stringify(makeSession(session)))
 
   return renderWithProviders(
     <Routes>

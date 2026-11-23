@@ -5,6 +5,7 @@ import { AuthProvider } from '../contexts/AuthContext'
 import { CartProvider } from '../contexts/CartContext'
 import { StockProvider } from '../contexts/StockContext'
 import { OrdersProvider } from '../contexts/OrdersContext'
+import { makeSession } from '../../test-support/mocks'
 
 function renderApp({ initialEntries = ['/'] } = {}) {
   const originalAlert = window.alert
@@ -75,7 +76,7 @@ describe('AppRouter', () => {
   it('permite /admin con sesión de administrador', () => {
     localStorage.setItem(
       'sesionActiva',
-      JSON.stringify({ nombre: 'Admin', email: 'admin@test.com', rol: 'admin' })
+      JSON.stringify(makeSession({ nombre: 'Admin', email: 'admin@test.com', rol: 'admin' }))
     )
     const { getByText, restore } = renderApp({ initialEntries: ['/admin'] })
 

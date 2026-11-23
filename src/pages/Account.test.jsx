@@ -2,6 +2,7 @@ import { fireEvent } from '@testing-library/react'
 import { Routes, Route } from 'react-router-dom'
 import Account from './Account'
 import { renderWithProviders } from '../../test-support/renderWithProviders'
+import { createFetchMock, makeSession } from '../../test-support/mocks'
 
 const ORDER = {
   number: 1,
@@ -19,7 +20,7 @@ const ORDER = {
 
 function renderAccount({ session, orders } = {}) {
   localStorage.clear()
-  if (session) localStorage.setItem('sesionActiva', JSON.stringify(session))
+  if (session) localStorage.setItem('sesionActiva', JSON.stringify(makeSession(session)))
   if (orders) localStorage.setItem('bg_orders', JSON.stringify(orders))
 
   return renderWithProviders(
@@ -33,8 +34,16 @@ function renderAccount({ session, orders } = {}) {
 
 describe('Account', () => {
   const session = { nombre: 'Ana', email: 'ana@test.com', rol: 'usuario' }
+  let originalFetch
+
+  beforeEach(() => {
+    originalFetch = globalThis.fetch
+    // El logout llama a POST /auth/logout (mejor esfuerzo) contra auth-service.
+    globalThis.fetch = createFetchMock([{ method: 'POST', path: '/auth/logout', status: 204 }])
+  })
 
   afterEach(() => {
+    globalThis.fetch = originalFetch
     localStorage.clear()
     sessionStorage.clear()
   })
