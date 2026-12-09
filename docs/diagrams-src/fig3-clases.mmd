@@ -1,0 +1,89 @@
+classDiagram
+    class MainLayout {
+        +NavBar
+        +Outlet
+        +Footer
+        +CartDrawer
+    }
+    class AppRouter {
+        +rutas protegidas
+        +RouteTitle
+    }
+    class ProtectedRoute {
+        +role
+        +redirect
+    }
+    class NavBar {
+        +query
+        +isAdmin
+        +badgeCarrito
+    }
+    class ProductCard {
+        +producto
+        +precio
+        +soldOut
+    }
+    class ProductModal {
+        +variante
+        +genero
+        +cantidad
+    }
+    class CartDrawer {
+        +items
+        +total
+    }
+    class OrderCard {
+        +order
+        +showUser
+    }
+    class AuthContext {
+        +user
+        +token
+        +login()
+        +register()
+        +logout()
+        +hasRole()
+    }
+    class CartContext {
+        +items
+        +addToCart()
+        +changeQty()
+        +removeItem()
+        +clearCart()
+    }
+    class OrdersContext {
+        +orders
+        +addOrder()
+        +getAllOrders()
+    }
+    class HttpCapa {
+        +fetch()
+        +Bearer token
+        +ApiError
+        +401 global
+    }
+    class Pricing {
+        +formatPrice()
+        +computePricing()
+    }
+    class Stock {
+        +stockRemaining()
+        +isProductSoldOut()
+    }
+
+    MainLayout *-- NavBar : contiene
+    MainLayout *-- CartDrawer : contiene
+    MainLayout --> AppRouter : renderiza
+    AppRouter --> ProtectedRoute : envuelve
+    ProtectedRoute --> AuthContext : consulta rol
+    NavBar --> CartContext : badge
+    NavBar --> AuthContext : isAdmin
+    ProductCard --> ProductModal : abre detalle
+    ProductModal --> CartContext : addToCart
+    CartDrawer --> CartContext : items
+    OrderCard --> OrdersContext : order
+    AuthContext --> HttpCapa : usa
+    CartContext --> HttpCapa : usa
+    OrdersContext --> HttpCapa : usa
+    CartContext --> Pricing : calcula
+    CartContext --> Stock : valida

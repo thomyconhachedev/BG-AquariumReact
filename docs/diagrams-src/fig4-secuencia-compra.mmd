@@ -1,0 +1,33 @@
+sequenceDiagram
+    actor U as Cliente
+    participant F as Frontend React
+    participant O as order-service
+    participant C as catalog-service
+    participant A as auth-service
+
+    U->>F: Ingresa a /carrito
+    F->>O: GET /api/v1/cart/current
+    O-->>F: 200 CartResponse {items, subtotal, discount, total}
+
+    U->>F: Completa datos de envio y confirma compra
+    F->>A: POST /api/v1/auth/login
+    A-->>F: 200 {token, user}
+    F->>F: Persiste sesion en localStorage
+
+    F->>O: POST /api/v1/orders/quote
+    O->>C: POST /api/v1/stock/reserve (token interno)
+    C-->>O: 200 stock reservado
+    O-->>F: 200 QuoteResponse {subtotal, discount, total}
+
+    F->>O: POST /api/v1/orders/checkout
+    O->>O: Crea Order + OrderItem + historial de estado
+    O->>C: POST /api/v1/stock/reserve (atomico)
+    alt Stock suficiente
+        C-->>O: 200 reserva confirmada
+        O-->>F: 201 OrderResponse {number, tracking, status}
+        F-->>U: Modal "Compra exitosa"
+    else Stock insuficiente
+        C-->>O: 409 conflicto
+        O-->>F: 409 detalle por variante
+        F-->>U: Modal "No se pudo procesar el pedido"
+    end

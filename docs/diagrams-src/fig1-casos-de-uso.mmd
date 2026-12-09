@@ -1,0 +1,51 @@
+flowchart LR
+    subgraph ACT["Actores"]
+        direction TB
+        C(("Cliente"))
+        S(("Vendedor"))
+        A(("Administrador"))
+    end
+
+    subgraph SYS["Sistema BG Aquarium"]
+        direction TB
+        UC1(["Explorar catalogo"])
+        UC2(["Buscar productos"])
+        UC3(["Ver detalle de producto"])
+        UC4(["Anadir al carrito"])
+        UC5(["Registrarse"])
+        UC6(["Iniciar sesion"])
+        UC7(["Realizar compra"])
+        UC8(["Ver mis pedidos"])
+        UC9(["Gestionar productos"])
+        UC10(["Gestionar usuarios"])
+        UC11(["Ver listado de ordenes"])
+        UC12(["Ver detalle de orden"])
+    end
+
+    C --> UC1
+    C --> UC2
+    C --> UC3
+    C --> UC4
+    C --> UC5
+    C --> UC6
+    C --> UC7
+    C --> UC8
+
+    S --> UC1
+    S --> UC2
+    S --> UC3
+    S --> UC11
+    S --> UC12
+
+    A --> UC1
+    A --> UC2
+    A --> UC3
+    A --> UC9
+    A --> UC10
+    A --> UC11
+    A --> UC12
+
+    classDef actor fill:#ffffff,stroke:#000000,stroke-width:1px,color:#000000
+    classDef uc fill:#f7f7f7,stroke:#000000,stroke-width:1px,color:#000000
+    class C,S,A actor
+    class UC1,UC2,UC3,UC4,UC5,UC6,UC7,UC8,UC9,UC10,UC11,UC12 uc
