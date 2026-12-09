@@ -11,7 +11,12 @@ import { fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, '..', '..')
-const outDir = path.join(root, 'docs', 'img', 'ers')
+
+// Los archivos `int*` van a docs/img/integracion; el resto a docs/img/ers.
+function outDirFor(file) {
+  const sub = file.startsWith('int') ? 'integracion' : 'ers'
+  return path.join(root, 'docs', 'img', sub)
+}
 
 // Cadena que DEBE aparecer en el SVG renderizado, para validar que el
 // diagrama correcto se escribió en el archivo correcto.
@@ -20,9 +25,11 @@ const MARKERS = {
   'fig2-er.mmd': ['order_status_history', 'variant'],
   'fig3-clases.mmd': ['ProtectedRoute', 'HttpCapa'],
   'fig4-secuencia-compra.mmd': ['order-service', 'checkout'],
+  'int1-arquitectura.mmd': ['db_auth', 'OpenFeign'],
 }
 
-await mkdir(outDir, { recursive: true })
+await mkdir(path.join(root, 'docs', 'img', 'ers'), { recursive: true })
+await mkdir(path.join(root, 'docs', 'img', 'integracion'), { recursive: true })
 
 const files = (await readdir(here)).filter((f) => f.endsWith('.mmd')).sort()
 const browser = await chromium.launch()
@@ -33,7 +40,7 @@ let fail = 0
 for (const file of files) {
   const src = await readFile(path.join(here, file), 'utf8')
   const outName = file.replace(/\.mmd$/, '.png')
-  const outPath = path.join(outDir, outName)
+  const outPath = path.join(outDirFor(file), outName)
 
   const page = await browser.newPage({ deviceScaleFactor: 2 })
 
@@ -99,4 +106,4 @@ for (const file of files) {
 
 await browser.close()
 console.log(`\nRenderizadas: ${ok}   Fallidas: ${fail}`)
-console.log(`Salida: ${outDir}`)
+console.log(`Salida: docs/img/ers · docs/img/integracion`)
