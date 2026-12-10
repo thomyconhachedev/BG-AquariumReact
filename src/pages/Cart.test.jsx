@@ -1,8 +1,8 @@
-import { fireEvent } from '@testing-library/react'
+import { fireEvent, waitFor } from '@testing-library/react'
 import { Routes, Route } from 'react-router-dom'
 import Cart from './Cart'
 import { renderWithProviders } from '../../test-support/renderWithProviders'
-import { makeSession } from '../../test-support/mocks'
+import { createFetchMock, makeSession } from '../../test-support/mocks'
 
 const ITEM = {
   name: 'Pez Betta (Negro) - Macho',
@@ -12,20 +12,34 @@ const ITEM = {
   qty: 1,
 }
 
-function seed({ cart = [], stock = { 'betta-negro': 10 }, session = null } = {}) {
+const ORDER_RESPONSE = {
+  id: 42,
+  number: 'ORD-2026-00042',
+  tracking: 'BGA-9F3K2X',
+  status: 'pendiente',
+  subtotal: 15000,
+  discount: 0,
+  total: 15000,
+  itemsCount: 1,
+  emailUsuario: 'ana@test.com',
+  items: [{ name: ITEM.name, variantId: ITEM.variantId, price: 15000, qty: 1 }],
+}
+
+function seed({ cart = [], session = null } = {}) {
   sessionStorage.clear()
   sessionStorage.setItem('bg_cart', JSON.stringify(cart))
-  sessionStorage.setItem('bg_stock', JSON.stringify(stock))
   localStorage.clear()
   if (session) localStorage.setItem('sesionActiva', JSON.stringify(makeSession(session)))
 }
 
-function renderCart({ cart, stock, session } = {}) {
-  seed({ cart, stock, session })
+function renderCart({ cart, session, fetchRoutes } = {}) {
+  seed({ cart, session })
+  globalThis.fetch = createFetchMock(fetchRoutes ?? [])
   return renderWithProviders(
     <Routes>
       <Route path="/carrito" element={<Cart />} />
       <Route path="/shop" element={<div>SHOP PAGE</div>} />
+      <Route path="/login" element={<div>LOGIN PAGE</div>} />
     </Routes>,
     { initialEntries: ['/carrito'] }
   )
@@ -39,13 +53,16 @@ function fillShipping(getByPlaceholderText) {
 
 describe('Cart', () => {
   const originalScrollTo = window.scrollTo
+  let originalFetch
 
   beforeEach(() => {
     window.scrollTo = () => {}
+    originalFetch = globalThis.fetch
   })
 
   afterEach(() => {
     window.scrollTo = originalScrollTo
+    globalThis.fetch = originalFetch
     sessionStorage.clear()
     localStorage.clear()
   })
@@ -80,7 +97,7 @@ describe('Cart', () => {
     fireEvent.click(container.querySelector('[aria-label="Disminuir cantidad"]'))
     expect(container.querySelector('.cart-full__item-qty').textContent).toBe('1')
 
-    fireEvent.click(container.querySelector('.cart-full__item-remove'))
+    fireEvent.click(container.querySelector('[aria-label="Eliminar producto del carrito"]'))
     expect(container.querySelectorAll('.cart-full__item').length).toBe(0)
   })
 
@@ -96,38 +113,117 @@ describe('Cart', () => {
     expect(queryByText('Completa los datos de envío para continuar.')).toBeNull()
   })
 
-  it('bloquea la compra si el stock no alcanza para lo pedido', () => {
-    const { getByText } = renderCart({ cart: [{ ...ITEM, qty: 5 }], stock: { 'betta-negro': 1 } })
-
-    fireEvent.click(getByText('Finalizar compra'))
-
-    expect(getByText('Stock insuficiente')).toBeTruthy()
-  })
-
   it('pide iniciar sesión al confirmar un pedido sin sesión activa', () => {
     const { getByText, getByPlaceholderText } = renderCart({ cart: [ITEM] })
 
     fillShipping(getByPlaceholderText)
     fireEvent.click(getByText('Finalizar compra'))
-    expect(getByText('¡Compra exitosa!')).toBeTruthy()
 
-    fireEvent.click(getByText('Volver a la tienda'))
     expect(getByText('Inicia sesión')).toBeTruthy()
+    expect(globalThis.fetch.calls.length).toBe(0)
   })
 
-  it('crea el pedido, descuenta stock, vacía el carrito y navega a la tienda', () => {
+  it('crea el pedido con POST /orders y muestra number y tracking reales', async () => {
     const session = { nombre: 'Ana', email: 'ana@test.com', rol: 'usuario' }
-    const { getByText, getByPlaceholderText } = renderCart({ cart: [ITEM], session })
+    const SERVER_CART = {
+      id: 9,
+      userId: 1,
+      items: [
+        {
+          id: 55,
+          name: ITEM.name,
+          variantId: ITEM.variantId,
+          variantLabel: 'Negro',
+          price: ITEM.price,
+          qty: 1,
+          img: ITEM.img,
+          subtotal: ITEM.price,
+        },
+      ],
+      itemsCount: 1,
+      subtotal: 15000,
+      discount: 0,
+      total: 15000,
+    }
+    const { getByText, getByPlaceholderText, findByText } = renderCart({
+      cart: [], // con sesión el carrito vive en el order-service
+      session,
+      fetchRoutes: [
+        { method: 'GET', path: '/cart/current', status: 200, body: SERVER_CART },
+        { method: 'GET', path: '/orders/mine', status: 200, body: [] },
+        { method: 'POST', path: '/orders/checkout', status: 201, body: ORDER_RESPONSE },
+        { method: 'DELETE', path: '/cart/clear', status: 200, body: { items: [], itemsCount: 0, subtotal: 0, discount: 0, total: 0 } },
+      ],
+    })
+
+    // Se espera a que el carrito se hidrate desde el servidor (syncing=false).
+    await findByText(/Pez Betta/)
+    await waitFor(() => expect(getByText('Finalizar compra').disabled).toBe(false))
 
     fillShipping(getByPlaceholderText)
     fireEvent.click(getByText('Finalizar compra'))
-    expect(getByText('¡Compra exitosa!')).toBeTruthy()
+
+    await findByText('¡Compra exitosa!')
+    expect(getByText(/ORD-2026-00042/)).toBeTruthy()
+    expect(getByText(/BGA-9F3K2X/)).toBeTruthy()
+
+    const checkoutCall = globalThis.fetch.callsTo('/orders/checkout').find((c) => c.method === 'POST')
+    expect(checkoutCall).toBeTruthy()
+    expect(checkoutCall.body.direccion).toBe('Calle 1, 123')
 
     fireEvent.click(getByText('Volver a la tienda'))
-
     expect(getByText('SHOP PAGE')).toBeTruthy()
-    expect(JSON.parse(localStorage.getItem('bg_orders')).length).toBe(1)
-    expect(JSON.parse(sessionStorage.getItem('bg_stock'))['betta-negro']).toBe(9)
-    expect(JSON.parse(sessionStorage.getItem('bg_cart')).length).toBe(0)
+  })
+
+  it('muestra los conflicts de stock cuando el backend responde 409', async () => {
+    const session = { nombre: 'Ana', email: 'ana@test.com', rol: 'usuario' }
+    const SERVER_CART = {
+      id: 9,
+      userId: 1,
+      items: [
+        {
+          id: 55,
+          name: ITEM.name,
+          variantId: ITEM.variantId,
+          variantLabel: 'Negro',
+          price: ITEM.price,
+          qty: 5,
+          img: ITEM.img,
+          subtotal: ITEM.price * 5,
+        },
+      ],
+      itemsCount: 5,
+      subtotal: 75000,
+      discount: 0,
+      total: 75000,
+    }
+    const { getByText, getByPlaceholderText, findByText } = renderCart({
+      cart: [],
+      session,
+      fetchRoutes: [
+        { method: 'GET', path: '/cart/current', status: 200, body: SERVER_CART },
+        { method: 'GET', path: '/orders/mine', status: 200, body: [] },
+        {
+          method: 'POST',
+          path: '/orders/checkout',
+          status: 409,
+          body: {
+            status: 409,
+            error: 'Conflict',
+            message: 'No hay stock suficiente',
+            details: { conflicts: [{ variantId: 'betta-negro', requested: 5, available: 1 }] },
+          },
+        },
+      ],
+    })
+
+    await findByText(/Pez Betta/)
+    await waitFor(() => expect(getByText('Finalizar compra').disabled).toBe(false))
+
+    fillShipping(getByPlaceholderText)
+    fireEvent.click(getByText('Finalizar compra'))
+
+    await findByText('Stock insuficiente')
+    expect(getByText(/disponible 1, pediste 5/)).toBeTruthy()
   })
 })

@@ -1,6 +1,6 @@
 import { render, act } from '@testing-library/react'
 import { AuthProvider, useAuth } from './AuthContext'
-import { createStorageMock, createFetchMock, makeJwt, makeSession } from '../../test-support/mocks'
+import { createStorageMock, createFetchMock, makeSession } from '../../test-support/mocks'
 
 // Renderiza el AuthProvider y expone la última instancia del contexto
 // capturada por un componente sonda (sin mutar variables externas).
@@ -22,8 +22,7 @@ const USER = { id: 1, nombre: 'Ana', email: 'ana@test.com', rol: 'admin' }
 const LOGIN_RESPONSE = {
   token: 'access-token-1',
   tokenType: 'Bearer',
-  expiresIn: 3600,
-  refreshToken: 'refresh-token-1',
+  expiresIn: 86400,
   user: USER,
 }
 
@@ -148,7 +147,7 @@ describe('AuthContext con fetch mockeado (auth-service)', () => {
     expect(result.error).toContain('8 caracteres')
   })
 
-  it('el login exitoso persiste la sesión (token, refreshToken y usuario) y expone el rol', async () => {
+  it('el login exitoso persiste la sesión (token y usuario) y expone el rol', async () => {
     fetchMock = createFetchMock([
       { method: 'POST', path: '/auth/login', status: 200, body: LOGIN_RESPONSE },
     ])
@@ -164,12 +163,13 @@ describe('AuthContext con fetch mockeado (auth-service)', () => {
     expect(result.user.email).toBe('ana@test.com')
     const guardada = JSON.parse(window.localStorage.getItem('sesionActiva'))
     expect(guardada.token).toBe('access-token-1')
-    expect(guardada.refreshToken).toBe('refresh-token-1')
+    expect(guardada.refreshToken).toBeUndefined()
     expect(guardada.user.email).toBe('ana@test.com')
     expect(guardada.user.rol).toBe('admin')
     expect(window.localStorage.getItem('sesionActiva')).not.toContain('password')
     expect(api().isAuthenticated()).toBe(true)
     expect(api().hasRole('admin')).toBe(true)
+    expect(api().token).toBe('access-token-1')
   })
 
   it('el login falla con credenciales incorrectas', async () => {
@@ -212,7 +212,8 @@ describe('AuthContext con fetch mockeado (auth-service)', () => {
 
     const logoutCall = fetchMock.callsTo('/auth/logout')
     expect(logoutCall.length).toBe(1)
-    expect(logoutCall[0].body).toEqual({ refreshToken: 'refresh-token-1' })
+    // auth-service revoca el token activo: viaja en el header Authorization
+    expect(logoutCall[0].headers.Authorization).toBe(`Bearer ${LOGIN_RESPONSE.token}`)
     expect(window.localStorage.getItem('sesionActiva')).toBeNull()
     expect(api().user).toBeNull()
   })
@@ -236,56 +237,34 @@ describe('AuthContext con fetch mockeado (auth-service)', () => {
     expect(api().user).toBeNull()
   })
 
-  it('renueva el token al arrancar si el access token expiró', async () => {
+  it('limpia la sesión al arrancar si el token expiró (sin refresh token)', async () => {
     const expirada = makeSession({ exp: Math.floor(Date.now() / 1000) - 60 })
     window.localStorage.setItem('sesionActiva', JSON.stringify(expirada))
-    fetchMock = createFetchMock([
-      {
-        method: 'POST',
-        path: '/auth/refresh',
-        status: 200,
-        body: {
-          token: makeJwt(),
-          tokenType: 'Bearer',
-          expiresIn: 3600,
-          refreshToken: 'refresh-renovado',
-          user: USER,
-        },
-      },
-    ])
-    globalThis.fetch = fetchMock
 
     const { api } = renderProvider()
     await act(async () => {})
 
-    const refreshCall = fetchMock.callsTo('/auth/refresh')
-    expect(refreshCall.length).toBe(1)
-    expect(refreshCall[0].body).toEqual({ refreshToken: expirada.refreshToken })
-    const guardada = JSON.parse(window.localStorage.getItem('sesionActiva'))
-    expect(guardada.refreshToken).toBe('refresh-renovado')
-    expect(guardada.user.email).toBe('ana@test.com')
-    expect(api().isAuthenticated()).toBe(true)
+    // auth-service no expone refresh: no se llama a ningún endpoint.
+    expect(fetchMock.calls.length).toBe(0)
+    expect(api().user).toBeNull()
+    expect(api().token).toBeNull()
+    expect(window.localStorage.getItem('sesionActiva')).toBeNull()
   })
 
-  it('limpia la sesión si el refresh falla', async () => {
-    window.localStorage.setItem(
-      'sesionActiva',
-      JSON.stringify(makeSession({ exp: Math.floor(Date.now() / 1000) - 60 }))
-    )
-    fetchMock = createFetchMock([
-      {
-        method: 'POST',
-        path: '/auth/refresh',
-        status: 401,
-        body: { status: 401, error: 'Unauthorized', message: 'Refresh token inválido' },
-      },
-    ])
-    globalThis.fetch = fetchMock
+  it('cierra la sesión cuando cualquier microservicio responde 401', async () => {
+    const vigente = makeSession({ rol: 'admin' })
+    window.localStorage.setItem('sesionActiva', JSON.stringify(vigente))
 
     const { api } = renderProvider()
     await act(async () => {})
+    expect(api().isAuthenticated()).toBe(true)
+
+    await act(async () => {
+      window.dispatchEvent(new CustomEvent('bg:unauthorized'))
+    })
 
     expect(api().user).toBeNull()
+    expect(api().token).toBeNull()
     expect(window.localStorage.getItem('sesionActiva')).toBeNull()
   })
 
@@ -317,7 +296,7 @@ describe('AuthContext con fetch mockeado (auth-service)', () => {
     fetchMock = createFetchMock([
       {
         method: 'GET',
-        path: '/users',
+        path: '/users/list',
         status: 200,
         body: [USER, { id: 2, nombre: 'Beto', email: 'beto@test.com', rol: 'usuario' }],
       },
@@ -332,7 +311,7 @@ describe('AuthContext con fetch mockeado (auth-service)', () => {
 
     expect(result.success).toBe(true)
     expect(result.users.length).toBe(2)
-    const llamada = fetchMock.callsTo('/users')[0]
+    const llamada = fetchMock.callsTo('/users/list')[0]
     expect(llamada.method).toBe('GET')
     expect(llamada.headers.Authorization).toBe(`Bearer ${vigente.token}`)
   })

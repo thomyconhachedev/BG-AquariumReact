@@ -9,7 +9,9 @@ export function NavBarComponent() {
   const { getCartCount, setIsOpen } = useCart();
   const navigate = useNavigate();
   const [term, setTerm] = useState('');
-  const isAdmin = user?.rol === 'admin';
+  // El auth-service devuelve el rol en mayúsculas (ADMIN/USUARIO): se
+  // normaliza para que la UI no dependa de la capitalización.
+  const isAdmin = String(user?.rol ?? '').toLowerCase() === 'admin';
 
   const handleSearch = (event) => {
     event.preventDefault();

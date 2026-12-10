@@ -7,9 +7,8 @@ import './Account.css';
 function Account() {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const { getOrdersByEmail } = useOrders();
-
-  const orders = user?.email ? getOrdersByEmail(user.email) : [];
+  // GET /orders ya devuelve solo los pedidos del usuario del JWT.
+  const { orders } = useOrders();
 
   const handleLogout = () => {
     logout();

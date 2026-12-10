@@ -1,27 +1,13 @@
-export const DEFAULT_VARIANT_IDS = [
-  'betta-negro', 'betta-rojo', 'betta-azul', 'betta-blanco',
-  'globo-moteado', 'globo-fahaka', 'globo-figura8',
-  'telescopio-negro', 'telescopio-rojo', 'telescopio-bicolor',
-  'tetra-neon', 'tetra-rojo', 'tetra-verde',
-  'corydora-plateado', 'corydora-bronce', 'corydora-naranjo',
-  'guppy-rojot', 'guppy-cobral', 'guppy-azulm',
-  'payaso-naranja', 'payaso-negro',
-  'mandarin-azul', 'mandarin-verde', 'mandarin-naranja',
-];
-
-export function buildDefaultStock() {
-  const stock = {};
-  DEFAULT_VARIANT_IDS.forEach((id) => {
-    stock[id] = 10 + Math.floor(Math.random() * 11);
-  });
-  return stock;
-}
+// Helpers puros sobre el carrito y el stock. El stock ya NO se genera ni
+// se persiste en el navegador: lo informa catalog-service por variante
+// (VariantResponse.stock) y lo consume el modal con stockRemaining().
 
 export function countVariantInCart(cart, variantId) {
   if (!variantId) return 0;
   return cart.reduce((total, item) => (item.variantId === variantId ? total + item.qty : total), 0);
 }
 
+// Stock restante = stock del backend − cantidad ya en el carrito.
 export function stockRemaining(stock, cart, variantId) {
   const unit = typeof stock[variantId] === 'number' ? stock[variantId] : 0;
   return unit - countVariantInCart(cart, variantId);

@@ -1,14 +1,13 @@
-import { useStock } from '../contexts/StockContext'
 import { formatPrice } from '../utils/pricing'
-import { isProductSoldOut } from '../utils/stock'
 
 export default function ProductCard({ product, onOpen }) {
-  const { stock } = useStock()
-
   const hasVariants = Array.isArray(product.variants) && product.variants.length > 0
-  const soldOut = hasVariants && isProductSoldOut(product.variants, stock)
+  // El backend calcula soldOut (todas las variantes en stock 0) y envía el
+  // stock real por variante: ya no hay stock aleatorio en sessionStorage.
+  const soldOut = product.soldOut === true
+  const prices = hasVariants ? product.variants.map((v) => v.price).filter((p) => p != null) : []
   const priceLabel = hasVariants
-    ? `Desde ${formatPrice(product.variants[0].price)}`
+    ? `Desde ${formatPrice(Math.min(...prices))}`
     : formatPrice(product.price)
 
   return (

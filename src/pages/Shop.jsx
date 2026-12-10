@@ -1,38 +1,96 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { CATEGORIES, PRODUCTS, getProductsByCategory } from '../data/products'
+import { catalogApi } from '../api/catalogApi'
 import CategorySidebar from '../components/categorySidebar'
 import ProductCard from '../components/productCard'
 import ProductModal from '../components/productModal'
 import './Shop.css'
 
+// Agrupa los productos planos que devuelve GET /products por categoryId,
+// en el mismo orden en que llegan las categorías de GET /categories.
+function groupByCategory(categories, products) {
+  return categories.map((category) => ({
+    ...category,
+    products: products.filter((product) => product.categoryId === category.id),
+  }))
+}
+
 export default function Shop() {
   const [selectedProduct, setSelectedProduct] = useState(null)
+  const [categories, setCategories] = useState([])
+  const [products, setProducts] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [searchParams] = useSearchParams()
 
   const query = (searchParams.get('q') || '').trim()
-  const normalized = query.toLowerCase()
 
-  const results = normalized
-    ? PRODUCTS.filter(
-        (product) =>
-          product.name.toLowerCase().includes(normalized) ||
-          product.desc.toLowerCase().includes(normalized) ||
-          product.category.toLowerCase().includes(normalized),
-      )
-    : null
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    setError(null)
+
+    const load = async () => {
+      try {
+        if (query) {
+          // Búsqueda server-side: el backend filtra por nombre, descripción
+          // y categoría (LIKE %q%).
+          const results = await catalogApi.getProducts({ q: query })
+          if (!cancelled) setProducts(Array.isArray(results) ? results : [])
+        } else {
+          const [categoryList, productList] = await Promise.all([
+            catalogApi.getCategories(),
+            catalogApi.getProducts(),
+          ])
+          if (!cancelled) {
+            setCategories(Array.isArray(categoryList) ? categoryList : [])
+            setProducts(Array.isArray(productList) ? productList : [])
+          }
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err?.message || 'No se pudo cargar el catálogo')
+        }
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+
+    load()
+    return () => {
+      cancelled = true
+    }
+  }, [query])
+
+  if (loading) {
+    return (
+      <div className="shop-layout">
+        <p className="shop-search__empty">Cargando catálogo…</p>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="shop-layout">
+        <p className="shop-search__empty">{error}</p>
+      </div>
+    )
+  }
+
+  const sections = groupByCategory(categories, products)
 
   return (
     <div className="shop-layout">
-      {results === null ? (
+      {query === '' ? (
         <>
-          <CategorySidebar categories={CATEGORIES} />
+          <CategorySidebar categories={categories} />
           <div className="product-list-wrapper">
-            {CATEGORIES.map((category) => (
-              <section key={category.id} id={category.id}>
-                <h2 className="tituloshop">{category.title}</h2>
+            {sections.map((section) => (
+              <section key={section.id} id={section.id}>
+                <h2 className="tituloshop">{section.title}</h2>
                 <div className="product-list">
-                  {getProductsByCategory(category.id).map((product) => (
+                  {section.products.map((product) => (
                     <ProductCard key={product.id} product={product} onOpen={setSelectedProduct} />
                   ))}
                 </div>
@@ -44,12 +102,12 @@ export default function Shop() {
         <div className="shop-search">
           <h2 className="tituloshop">Resultados para “{query}”</h2>
           <p className="shop-search__count">
-            {results.length} producto{results.length === 1 ? '' : 's'} encontrado
-            {results.length === 1 ? '' : 's'}
+            {products.length} producto{products.length === 1 ? '' : 's'} encontrado
+            {products.length === 1 ? '' : 's'}
           </p>
-          {results.length > 0 ? (
+          {products.length > 0 ? (
             <div className="product-list">
-              {results.map((product) => (
+              {products.map((product) => (
                 <ProductCard key={product.id} product={product} onOpen={setSelectedProduct} />
               ))}
             </div>

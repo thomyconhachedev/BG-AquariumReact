@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useCart } from '../contexts/CartContext'
-import { useStock } from '../contexts/StockContext'
 import { formatPrice } from '../utils/pricing'
 import { stockRemaining } from '../utils/stock'
 
@@ -16,14 +15,34 @@ const SPECS = [
 
 const GENDERS = ['Macho', 'Hembra', 'Pareja']
 
+// El backend siempre envía al menos una variante (los productos simples
+// traen una única variante 'Única'): solo hay selector de variantes cuando
+// hay más de una opción real.
+function hasVariantChoice(product) {
+  const variants = Array.isArray(product.variants) ? product.variants : []
+  if (variants.length === 0) return false
+  if (variants.length === 1 && variants[0].label === 'Única') return false
+  return true
+}
+
+// Mapa { variantId: stock } con el stock real que informa catalog-service.
+function buildStockMap(product) {
+  const map = {}
+  for (const variant of product.variants ?? []) {
+    map[variant.id] = typeof variant.stock === 'number' ? variant.stock : 0
+  }
+  return map
+}
+
 export default function ProductModal({ product, onClose }) {
-  const { stock } = useStock()
   const { cart, addToCart } = useCart()
 
-  const hasVariants = Array.isArray(product.variants) && product.variants.length > 0
+  const hasVariants = hasVariantChoice(product)
+  const singleVariant = !hasVariants && (product.variants?.length ?? 0) > 0
   const [variantIndex, setVariantIndex] = useState(0)
   const [gender, setGender] = useState('Macho')
   const [qty, setQty] = useState(1)
+  const [adding, setAdding] = useState(false)
 
   useEffect(() => {
     const onKey = (event) => {
@@ -36,11 +55,14 @@ export default function ProductModal({ product, onClose }) {
   const selectedVariant = hasVariants ? product.variants[variantIndex] : null
   const perUnit = gender === 'Pareja' ? 2 : 1
 
-  const variantStock = hasVariants ? stock[selectedVariant.id] ?? 0 : 0
-  const remaining = hasVariants ? stockRemaining(stock, cart, selectedVariant.id) : Infinity
-  const maxQty = hasVariants ? Math.floor(remaining / perUnit) : null
+  const stockMap = buildStockMap(product)
+  const variantStock = selectedVariant ? (stockMap[selectedVariant.id] ?? 0) : 0
+  const remaining = selectedVariant ? stockRemaining(stockMap, cart, selectedVariant.id) : Infinity
+  const maxQty = selectedVariant ? Math.floor(remaining / perUnit) : null
 
-  const basePrice = hasVariants ? selectedVariant.price : product.price
+  const basePrice = selectedVariant
+    ? selectedVariant.price
+    : (product.price ?? product.variants?.[0]?.price)
   const unitPrice = hasVariants && gender === 'Pareja' ? Math.round(basePrice * 2 * 0.9) : basePrice
   const totalPrice = unitPrice * qty
 
@@ -48,7 +70,7 @@ export default function ProductModal({ product, onClose }) {
   let addLabel = 'Añadir al carrito'
   let stockLabel = ''
   let stockOutOfStock = false
-  if (hasVariants) {
+  if (selectedVariant) {
     if (variantStock <= 0) {
       addLabel = 'Agotado'
       stockLabel = 'Agotado'
@@ -61,50 +83,65 @@ export default function ProductModal({ product, onClose }) {
       stockLabel = `Stock: ${variantStock}`
     }
   }
-  const addDisabled = hasVariants && (variantStock <= 0 || remaining < need)
+  const addDisabled = adding || (selectedVariant && (variantStock <= 0 || remaining < need))
 
-  const handleAdd = () => {
-    if (hasVariants && stockRemaining(stock, cart, selectedVariant.id) < perUnit * qty) return
-    if (hasVariants && gender === 'Pareja') {
-      addToCart({
-        name: `${product.name} (${selectedVariant.label}) - Macho`,
-        price: selectedVariant.price,
-        img: selectedVariant.img,
-        variantId: selectedVariant.id,
-        qty,
-      })
-      addToCart({
-        name: `${product.name} (${selectedVariant.label}) - Hembra`,
-        price: selectedVariant.price,
-        img: selectedVariant.img,
-        variantId: selectedVariant.id,
-        qty,
-      })
-    } else if (hasVariants) {
-      addToCart({
-        name: `${product.name} (${selectedVariant.label}) - ${gender}`,
-        price: selectedVariant.price,
-        img: selectedVariant.img,
-        variantId: selectedVariant.id,
-        qty,
-      })
-    } else {
-      addToCart({
-        name: product.name,
-        price: product.price,
-        img: product.img,
-        variantId: null,
-        qty,
-      })
+  const handleAdd = async () => {
+    if (selectedVariant && stockRemaining(stockMap, cart, selectedVariant.id) < perUnit * qty) return
+    setAdding(true)
+    try {
+      let result
+      if (hasVariants && gender === 'Pareja') {
+        // La pareja se agrega como dos ítems (Macho + Hembra): el descuento
+        // del 10% lo calcula el order-service al emparejarlos.
+        result = await addToCart({
+          name: `${product.name} (${selectedVariant.label}) - Macho`,
+          price: selectedVariant.price,
+          img: selectedVariant.img,
+          variantId: selectedVariant.id,
+          qty,
+        })
+        if (result.success) {
+          result = await addToCart({
+            name: `${product.name} (${selectedVariant.label}) - Hembra`,
+            price: selectedVariant.price,
+            img: selectedVariant.img,
+            variantId: selectedVariant.id,
+            qty,
+          })
+        }
+      } else if (hasVariants) {
+        result = await addToCart({
+          name: `${product.name} (${selectedVariant.label}) - ${gender}`,
+          price: selectedVariant.price,
+          img: selectedVariant.img,
+          variantId: selectedVariant.id,
+          qty,
+        })
+      } else {
+        // Producto sin variantes: se envía la variante única 'Única' (si la
+        // hay) para que el backend valide precio y stock de forma autoritativa.
+        const fallbackVariant = singleVariant ? product.variants[0] : null
+        result = await addToCart({
+          name: product.name,
+          price: basePrice,
+          img: fallbackVariant?.img ?? product.img,
+          variantId: fallbackVariant?.id ?? null,
+          qty,
+        })
+      }
+      if (result?.success !== false) {
+        onClose()
+      }
+    } finally {
+      setAdding(false)
     }
-    onClose()
   }
 
   const increment = () => {
     if (maxQty !== null && qty >= maxQty) return
     setQty((value) => value + 1)
   }
-  const decrement = () => setQty((value) => (value > 1 ? value - 1 : value))
+  const decrement = () => setQty((value) => (value > 1 ? value - 1 : 1))
 
   return (
     <div className="product-modal">

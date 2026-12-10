@@ -16,7 +16,6 @@ export default defineConfig({
       exclude: [
         'src/**/*.test.jsx',
         'src/main.jsx',
-        'src/data/products.js',
         'src/styles/**',
       ],
     },

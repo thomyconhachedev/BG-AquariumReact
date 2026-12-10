@@ -1,11 +1,10 @@
 import { Link } from 'react-router-dom'
 import { useCart } from '../contexts/CartContext'
-import { computePricing, formatPrice } from '../utils/pricing'
+import { formatPrice } from '../utils/pricing'
 import './cartDrawer.css'
 
 export default function CartDrawer() {
-  const { cart, isOpen, setIsOpen, changeQty } = useCart()
-  const pricing = computePricing(cart)
+  const { cart, isOpen, setIsOpen, changeQty, totals } = useCart()
   const close = () => setIsOpen(false)
 
   return (
@@ -54,15 +53,15 @@ export default function CartDrawer() {
         </div>
 
         <div className="cart-drawer__footer">
-          {pricing.discount > 0 && (
+          {totals.discount > 0 && (
             <div className="cart-drawer__discount">
               <span>Descuento pareja (-10%)</span>
-              <span>-{formatPrice(pricing.discount)}</span>
+              <span>-{formatPrice(totals.discount)}</span>
             </div>
           )}
           <div className="cart-drawer__total">
             <span>Total:</span>
-            <span>{formatPrice(pricing.total)}</span>
+            <span>{formatPrice(totals.total)}</span>
           </div>
           <Link to="/carrito" className="cart-drawer__checkout" onClick={close}>
             Finalizar compra

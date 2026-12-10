@@ -23,7 +23,7 @@ function Login() {
       setError(result.error);
       return;
     }
-    const rol = result.user.rol;
+    const rol = String(result.user.rol ?? '').toLowerCase();
     const esAdmin = rol === 'admin';
     let target = esAdmin ? '/admin' : '/cuenta';
     if (from && from !== '/login') {
@@ -89,7 +89,7 @@ function Login() {
             </p>
           </form>
         ) : (
-          <form onSubmit={handleRegister}>
+          <form onSubmit={handleRegister} noValidate>
             <h2>Registrarse</h2>
             <input
               className="email form-control"

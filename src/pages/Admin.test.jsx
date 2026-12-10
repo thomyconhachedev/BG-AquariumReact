@@ -5,23 +5,29 @@ import { renderWithProviders } from '../../test-support/renderWithProviders'
 import { createFetchMock, makeSession } from '../../test-support/mocks'
 
 const ORDER = {
-  number: 7,
-  tracking: 'SEG-0007',
-  date: '2/10/2026 15:30',
+  id: 7,
+  number: 'ORD-2026-00007',
+  tracking: 'BGA-7T2M9Q',
+  date: '02-10-2026 15:30',
   emailUsuario: 'cliente@test.com',
+  nombreCliente: 'Cliente Uno',
   direccion: 'Av. Libertad 456',
   telefono: '988',
   items: [{ name: 'Pez Betta (Negro) - Macho', qty: 2, price: 15000 }],
   total: 30000,
   discount: 0,
   itemsCount: 2,
-  status: 'En proceso',
+  status: 'pagado',
 }
 
-function renderAdmin({ session, orders } = {}) {
+function renderAdmin({ session, orders = [] } = {}) {
   localStorage.clear()
   if (session) localStorage.setItem('sesionActiva', JSON.stringify(makeSession(session)))
-  if (orders) localStorage.setItem('bg_orders', JSON.stringify(orders))
+
+  globalThis.fetch = createFetchMock([
+    { method: 'GET', path: '/admin/orders/list', status: 200, body: orders },
+    { method: 'POST', path: '/auth/logout', status: 204 },
+  ])
 
   return renderWithProviders(
     <Routes>
@@ -33,13 +39,11 @@ function renderAdmin({ session, orders } = {}) {
 }
 
 describe('Admin', () => {
-  const session = { nombre: 'Admin', email: 'admin@test.com', rol: 'admin' }
+  const session = { nombre: 'Admin', email: 'admin@test.com', rol: 'ADMIN' }
   let originalFetch
 
   beforeEach(() => {
     originalFetch = globalThis.fetch
-    // El logout llama a POST /auth/logout (mejor esfuerzo) contra auth-service.
-    globalThis.fetch = createFetchMock([{ method: 'POST', path: '/auth/logout', status: 204 }])
   })
 
   afterEach(() => {
@@ -48,22 +52,24 @@ describe('Admin', () => {
     sessionStorage.clear()
   })
 
-  it('muestra el historial general y el mensaje sin pedidos', () => {
-    const { getByText } = renderAdmin({ session })
+  it('muestra el historial general y el mensaje sin pedidos', async () => {
+    const { getByText, findByText } = renderAdmin({ session })
 
     expect(getByText('Historial de compras generales')).toBeTruthy()
-    expect(getByText('No hay pedidos registrados todavía.')).toBeTruthy()
+    await findByText('No hay pedidos registrados todavía.')
+    expect(globalThis.fetch.wasCalled('/admin/orders/list')).toBe(true)
   })
 
-  it('lista todos los pedidos mostrando el usuario que los hizo', () => {
-    const { container, getByText } = renderAdmin({
+  it('lista todos los pedidos mostrando el usuario que los hizo', async () => {
+    const { container, findByText } = renderAdmin({
       session,
-      orders: [ORDER, { ...ORDER, number: 8, emailUsuario: 'otra@test.com' }],
+      orders: [ORDER, { ...ORDER, id: 8, number: 'ORD-2026-00008', emailUsuario: 'otra@test.com' }],
     })
 
+    await findByText(/ORD-2026-00007/)
     expect(container.querySelectorAll('.account-order').length).toBe(2)
-    expect(getByText(/Usuario: cliente@test.com/)).toBeTruthy()
-    expect(getByText(/Pedido #007/)).toBeTruthy()
+    expect(container.textContent).toContain('Usuario: cliente@test.com')
+    expect(container.textContent).toContain('Pagado')
   })
 
   it('cierra la sesión y navega al login', () => {

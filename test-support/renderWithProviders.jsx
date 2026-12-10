@@ -5,7 +5,6 @@ import { render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { AuthProvider } from '../src/contexts/AuthContext'
 import { OrdersProvider } from '../src/contexts/OrdersContext'
-import { StockProvider } from '../src/contexts/StockContext'
 import { CartProvider } from '../src/contexts/CartContext'
 
 export function AppProviders({ children, initialEntries = ['/'] }) {
@@ -13,9 +12,7 @@ export function AppProviders({ children, initialEntries = ['/'] }) {
     <MemoryRouter initialEntries={initialEntries}>
       <AuthProvider>
         <OrdersProvider>
-          <StockProvider>
-            <CartProvider>{children}</CartProvider>
-          </StockProvider>
+          <CartProvider>{children}</CartProvider>
         </OrdersProvider>
       </AuthProvider>
     </MemoryRouter>

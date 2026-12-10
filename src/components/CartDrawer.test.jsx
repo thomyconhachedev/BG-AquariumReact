@@ -2,6 +2,7 @@ import { render, fireEvent } from '@testing-library/react'
 import { BrowserRouter, MemoryRouter } from 'react-router-dom'
 import CartDrawer from './cartDrawer'
 import { CartProvider, useCart } from '../contexts/CartContext'
+import { AuthProvider } from '../contexts/AuthContext'
 
 const cartItem = {
   name: 'Pez Betta (Negro) - Macho',
@@ -11,22 +12,27 @@ const cartItem = {
   qty: 1,
 }
 
+// CartProvider depende de AuthProvider (sin sesión = modo invitado).
 const renderDrawer = () =>
   render(
     <BrowserRouter>
-      <CartProvider>
-        <CartDrawer />
-      </CartProvider>
+      <AuthProvider>
+        <CartProvider>
+          <CartDrawer />
+        </CartProvider>
+      </AuthProvider>
     </BrowserRouter>
   )
 
 describe('CartDrawer', () => {
   beforeEach(() => {
     sessionStorage.clear()
+    localStorage.clear()
   })
 
   afterEach(() => {
     sessionStorage.clear()
+    localStorage.clear()
   })
 
   it('muestra el mensaje de carrito vacío cuando no hay items', () => {
@@ -87,20 +93,24 @@ describe('CartDrawer — interacción, cierre y checkout', () => {
     sessionStorage.setItem('bg_cart', JSON.stringify(cart))
     return render(
       <MemoryRouter>
-        <CartProvider>
-          <CartDrawer />
-          <DrawerProbe />
-        </CartProvider>
+        <AuthProvider>
+          <CartProvider>
+            <CartDrawer />
+            <DrawerProbe />
+          </CartProvider>
+        </AuthProvider>
       </MemoryRouter>
     )
   }
 
   beforeEach(() => {
     sessionStorage.clear()
+    localStorage.clear()
   })
 
   afterEach(() => {
     sessionStorage.clear()
+    localStorage.clear()
   })
 
   it('abre y cierra el drawer desde el botón de cerrar', () => {

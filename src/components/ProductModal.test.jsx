@@ -1,9 +1,10 @@
-import { render, fireEvent } from '@testing-library/react'
+import { render, fireEvent, waitFor } from '@testing-library/react'
 import ProductModal from './productModal'
-import { StockProvider } from '../contexts/StockContext'
 import { CartProvider, useCart } from '../contexts/CartContext'
+import { AuthProvider } from '../contexts/AuthContext'
 import { createSpy } from '../../test-support/mocks'
 
+// Shape de ProductResponse: el stock vive en cada variante (catalog-service).
 const product = {
   id: 'betta',
   name: 'Pez Betta',
@@ -12,17 +13,20 @@ const product = {
   size: '7 cm',
   difficulty: 'Fácil',
   variants: [
-    { id: 'betta-negro', label: 'Negro', price: 15000, img: '/test.jpg' },
-    { id: 'betta-rojo', label: 'Rojo', price: 17000, img: '/test.jpg' },
+    { id: 'betta-negro', label: 'Negro', price: 15000, img: '/test.jpg', stock: 10 },
+    { id: 'betta-rojo', label: 'Rojo', price: 17000, img: '/test.jpg', stock: 10 },
   ],
 }
 
+// Los productos simples vienen del backend con una variante 'Única':
+// el modal no muestra selector y usa el precio del producto.
 const simpleProduct = {
   id: 'piedra',
   name: 'Piedra Decorativa',
   img: '/test.jpg',
   desc: 'Una piedra para el acuario',
   price: 5000,
+  variants: [{ id: 'piedra', label: 'Única', price: 5000, img: '/test.jpg', stock: 50 }],
 }
 
 // Componente sonda que expone el carrito compartido por CartContext.
@@ -35,26 +39,30 @@ function CartProbe() {
   )
 }
 
-const setStock = (map) => sessionStorage.setItem('bg_stock', JSON.stringify(map))
+const withStock = (target, stocks) => ({
+  ...target,
+  variants: target.variants.map((v) => ({ ...v, stock: stocks[v.id] ?? v.stock })),
+})
 
 const renderModal = ({ target = product, ...props } = {}) =>
   render(
-    <StockProvider>
+    <AuthProvider>
       <CartProvider>
         <ProductModal product={target} onClose={() => {}} {...props} />
         <CartProbe />
       </CartProvider>
-    </StockProvider>
+    </AuthProvider>
   )
 
 describe('ProductModal', () => {
   beforeEach(() => {
     sessionStorage.clear()
-    setStock({ 'betta-negro': 10, 'betta-rojo': 10 })
+    localStorage.clear()
   })
 
   afterEach(() => {
     sessionStorage.clear()
+    localStorage.clear()
   })
 
   it('renderiza el nombre del producto y todas sus variantes', () => {
@@ -127,40 +135,49 @@ describe('ProductModal', () => {
     expect(getByLabelText('Disminuir cantidad').disabled).toBe(true)
   })
 
-  it('añade la variante seleccionada al carrito y cierra el modal', () => {
+  it('muestra el stock real que informa el backend', () => {
+    const { container } = renderModal()
+    expect(container.querySelector('.product-modal__stock').textContent).toBe('Stock: 10')
+  })
+
+  it('añade la variante seleccionada al carrito y cierra el modal', async () => {
     const onClose = createSpy()
     const { getByText, getByTestId } = renderModal({ onClose })
 
     fireEvent.click(getByText('Añadir al carrito'))
 
-    expect(getByTestId('cart-probe').textContent).toBe('Pez Betta (Negro) - Macho#1')
-    expect(onClose.callCount()).toBe(1)
+    await waitFor(() =>
+      expect(getByTestId('cart-probe').textContent).toBe('Pez Betta (Negro) - Macho#1')
+    )
+    await waitFor(() => expect(onClose.callCount()).toBe(1))
   })
 
-  it('añade dos ítems (macho y hembra) al elegir género Pareja', () => {
-    const { getByText, getByTestId } = renderModal()
+  it('añade dos ítems (macho y hembra) al elegir género Pareja', async () => {
+    const { getByText, findByText } = renderModal()
 
     fireEvent.click(getByText('Pareja (Macho + Hembra)'))
     fireEvent.click(getByText('Añadir al carrito'))
 
-    expect(getByTestId('cart-probe').textContent).toBe(
-      'Pez Betta (Negro) - Macho#1|Pez Betta (Negro) - Hembra#1'
+    const probe = await findByText(
+      (content) => content.includes('Pez Betta (Negro) - Macho') && content.includes('Hembra'),
+      { selector: '[data-testid="cart-probe"]' }
     )
+    expect(probe.textContent).toBe('Pez Betta (Negro) - Macho#1|Pez Betta (Negro) - Hembra#1')
   })
 
-  it('renderiza un producto sin variantes y lo añade con variantId nulo', () => {
+  it('renderiza un producto sin selector de variantes y lo añade con su variante única', async () => {
     const { container, getByText, getByTestId } = renderModal({ target: simpleProduct })
 
     expect(container.querySelectorAll('.product-modal__variant').length).toBe(0)
     expect(container.querySelector('.product-modal__price').textContent).toBe('$5.000')
 
     fireEvent.click(getByText('Añadir al carrito'))
-    expect(getByTestId('cart-probe').textContent).toBe('Piedra Decorativa#1')
+    await waitFor(() => expect(getByTestId('cart-probe').textContent).toBe('Piedra Decorativa#1'))
   })
 
   it('muestra "Agotado" y deshabilita el botón cuando la variante no tiene stock', () => {
-    setStock({ 'betta-negro': 0, 'betta-rojo': 0 })
-    const { container } = renderModal()
+    const target = withStock(product, { 'betta-negro': 0, 'betta-rojo': 0 })
+    const { container } = renderModal({ target })
 
     expect(container.querySelector('.product-modal__stock').textContent).toBe('Agotado')
     const addButton = container.querySelector('.product-modal__add')
@@ -169,8 +186,8 @@ describe('ProductModal', () => {
   })
 
   it('avisa "Solo quedan N" cuando el stock no alcanza para el género Pareja', () => {
-    setStock({ 'betta-negro': 1, 'betta-rojo': 1 })
-    const { container, getByText } = renderModal()
+    const target = withStock(product, { 'betta-negro': 1, 'betta-rojo': 1 })
+    const { container, getByText } = renderModal({ target })
 
     fireEvent.click(getByText('Pareja (Macho + Hembra)'))
 

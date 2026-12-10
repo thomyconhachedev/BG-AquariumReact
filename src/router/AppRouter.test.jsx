@@ -3,9 +3,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { AppRouter } from './AppRouter'
 import { AuthProvider } from '../contexts/AuthContext'
 import { CartProvider } from '../contexts/CartContext'
-import { StockProvider } from '../contexts/StockContext'
 import { OrdersProvider } from '../contexts/OrdersContext'
-import { makeSession } from '../../test-support/mocks'
+import { makeSession, createFetchMock } from '../../test-support/mocks'
 
 function renderApp({ initialEntries = ['/'] } = {}) {
   const originalAlert = window.alert
@@ -17,11 +16,9 @@ function renderApp({ initialEntries = ['/'] } = {}) {
     <MemoryRouter initialEntries={initialEntries}>
       <AuthProvider>
         <OrdersProvider>
-          <StockProvider>
-            <CartProvider>
-              <AppRouter />
-            </CartProvider>
-          </StockProvider>
+          <CartProvider>
+            <AppRouter />
+          </CartProvider>
         </OrdersProvider>
       </AuthProvider>
     </MemoryRouter>
@@ -37,7 +34,22 @@ function renderApp({ initialEntries = ['/'] } = {}) {
 }
 
 describe('AppRouter', () => {
+  let originalFetch
+
+  beforeEach(() => {
+    // Los providers consumen los 3 microservicios: se mockea todo.
+    globalThis.fetch = createFetchMock([
+      { method: 'GET', path: '/categories/list', status: 200, body: [] },
+      { method: 'GET', path: '/products/list', status: 200, body: [] },
+      { method: 'GET', path: '/orders/mine', status: 200, body: [] },
+      { method: 'GET', path: '/admin/orders/list', status: 200, body: [] },
+      { method: 'POST', path: '/auth/logout', status: 204 },
+    ])
+    originalFetch = globalThis.fetch
+  })
+
   afterEach(() => {
+    globalThis.fetch = originalFetch
     localStorage.clear()
     sessionStorage.clear()
     document.title = 'BG Aquarium'
@@ -60,9 +72,10 @@ describe('AppRouter', () => {
   })
 
   it('renderiza la tienda en /shop', () => {
-    const { getByRole, restore } = renderApp({ initialEntries: ['/shop'] })
+    const { container, restore } = renderApp({ initialEntries: ['/shop'] })
 
-    expect(getByRole('heading', { name: 'Peces de agua dulce' })).toBeTruthy()
+    // /shop ahora carga categorías y productos desde catalog-service.
+    expect(container.querySelector('.shop-layout')).toBeTruthy()
     restore()
   })
 
@@ -76,7 +89,7 @@ describe('AppRouter', () => {
   it('permite /admin con sesión de administrador', () => {
     localStorage.setItem(
       'sesionActiva',
-      JSON.stringify(makeSession({ nombre: 'Admin', email: 'admin@test.com', rol: 'admin' }))
+      JSON.stringify(makeSession({ nombre: 'Admin', email: 'admin@test.com', rol: 'ADMIN' }))
     )
     const { getByText, restore } = renderApp({ initialEntries: ['/admin'] })
 

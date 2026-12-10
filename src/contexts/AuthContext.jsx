@@ -1,9 +1,12 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { authApi, ApiError } from '../api/authApi'
+import { UNAUTHORIZED_EVENT } from '../api/http'
 import { isTokenExpired } from '../utils/jwt'
 
-// La sesión se persiste como { token, refreshToken, user }. NUNCA se guardan
-// contraseñas: la validación de credenciales la hace auth-service.
+// La sesión se persiste como { token, user }. NUNCA se guardan contraseñas:
+// la validación de credenciales la hace auth-service. auth-service no emite
+// refresh token (el JWT dura 24h y logout lo revoca): ante un 401 la sesión
+// se cierra y hay que volver a iniciar sesión.
 const SESSION_KEY = 'sesionActiva'
 // Clave heredada del almacenamiento local de usuarios (con contraseñas en
 // texto plano). Se purga al arrancar para que desaparezca del navegador.
@@ -14,14 +17,14 @@ function readSession() {
     const raw = localStorage.getItem(SESSION_KEY)
     const parsed = raw ? JSON.parse(raw) : null
     if (!parsed || !parsed.token || !parsed.user) return null
-    return { token: parsed.token, refreshToken: parsed.refreshToken || null, user: parsed.user }
+    return { token: parsed.token, user: parsed.user }
   } catch {
     return null
   }
 }
 
-function persistSession({ token, refreshToken, user }) {
-  localStorage.setItem(SESSION_KEY, JSON.stringify({ token, refreshToken, user }))
+function persistSession({ token, user }) {
+  localStorage.setItem(SESSION_KEY, JSON.stringify({ token, user }))
 }
 
 function clearSession() {
@@ -31,29 +34,6 @@ function clearSession() {
   } catch {
     /* ignore */
   }
-}
-
-// Un refresh token solo vale una vez. Para que el doble montaje de StrictMode
-// (o dos consumidores a la vez) no lo consuma dos veces, la renovación se
-// comparte a nivel de módulo y el resultado ya persistido se devuelve a todos
-// los que esperen la misma petición.
-let inFlightRefresh = null
-
-function refreshSessionShared(refreshToken) {
-  if (inFlightRefresh && inFlightRefresh.refreshToken === refreshToken) {
-    return inFlightRefresh.promise
-  }
-  const entry = { refreshToken, promise: null }
-  entry.promise = authApi.refreshSession(refreshToken).then((data) => {
-    persistSession({ token: data.token, refreshToken: data.refreshToken, user: data.user })
-    return data
-  })
-  const done = () => {
-    if (inFlightRefresh === entry) inFlightRefresh = null
-  }
-  entry.promise.then(done, done)
-  inFlightRefresh = entry
-  return entry.promise
 }
 
 // Traduce el formato de errores del backend ({ status, error, message,
@@ -71,6 +51,7 @@ const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
+  const [token, setToken] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
@@ -82,44 +63,26 @@ export function AuthProvider({ children }) {
     }
 
     const session = readSession()
-    if (!session) {
-      clearSession()
-      setIsLoading(false)
-      return undefined
-    }
-
-    // Token vigente: la sesión se restaura sin llamar al backend.
-    if (!isTokenExpired(session.token)) {
+    if (session && !isTokenExpired(session.token)) {
       setUser(session.user)
-      setIsLoading(false)
-      return undefined
-    }
-
-    // Token vencido: se intenta renovar con el refresh token.
-    if (!session.refreshToken) {
+      setToken(session.token)
+    } else {
+      // Sin sesión o JWT vencido: no hay refresh token, se limpia.
       clearSession()
-      setIsLoading(false)
-      return undefined
     }
+    setIsLoading(false)
+  }, [])
 
-    let cancelled = false
-    refreshSessionShared(session.refreshToken).then(
-      (data) => {
-        if (cancelled) return
-        setUser(data.user)
-        setIsLoading(false)
-      },
-      () => {
-        // Refresh inválido, expirado o ya usado: se limpia la sesión.
-        if (cancelled) return
-        clearSession()
-        setUser(null)
-        setIsLoading(false)
-      }
-    )
-    return () => {
-      cancelled = true
+  // Cualquier 401 de cualquier microservicio (token vencido o revocado)
+  // dispara 'bg:unauthorized' desde el cliente HTTP: se cierra la sesión.
+  useEffect(() => {
+    const onUnauthorized = () => {
+      clearSession()
+      setUser(null)
+      setToken(null)
     }
+    window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized)
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized)
   }, [])
 
   const register = async ({ nombre, email, password }) => {
@@ -134,7 +97,9 @@ export function AuthProvider({ children }) {
     }
     try {
       const created = await authApi.registerUser({ nombre, email, password })
-      return { success: true, user: created }
+      // auth-service responde { token, ..., user }; se acepta también un
+      // usuario plano por compatibilidad.
+      return { success: true, user: created?.user ?? created }
     } catch (err) {
       return errorResult(err)
     }
@@ -146,13 +111,14 @@ export function AuthProvider({ children }) {
     }
     try {
       const data = await authApi.loginUser({ email, password })
-      const session = { token: data.token, refreshToken: data.refreshToken, user: data.user }
+      const session = { token: data.token, user: data.user }
       try {
         persistSession(session)
       } catch {
         return { success: false, error: 'No se pudo iniciar sesión' }
       }
       setUser(data.user)
+      setToken(data.token)
       return { success: true, user: data.user }
     } catch (err) {
       return errorResult(err)
@@ -162,12 +128,13 @@ export function AuthProvider({ children }) {
   const logout = async () => {
     const session = readSession()
     // La limpieza local es síncrona e inmediata: logout es "mejor esfuerzo"
-    // contra el backend (204 idempotente) y siempre deja la sesión cerrada.
+    // contra el backend (revoca el token activo) y siempre deja la sesión cerrada.
     clearSession()
     setUser(null)
-    if (session?.refreshToken) {
+    setToken(null)
+    if (session?.token) {
       try {
-        await authApi.logoutUser(session.refreshToken)
+        await authApi.logoutUser(session.token)
       } catch {
         /* mejor esfuerzo */
       }
@@ -194,11 +161,12 @@ export function AuthProvider({ children }) {
 
   const isAuthenticated = () => user !== null
 
-  const hasRole = (role) => user !== null && user.rol === role
+  const hasRole = (role) =>
+    user !== null && String(user.rol ?? '').toLowerCase() === String(role).toLowerCase()
 
   return (
     <AuthContext.Provider
-      value={{ user, isLoading, login, register, logout, getUsers, isAuthenticated, hasRole }}
+      value={{ user, token, isLoading, login, register, logout, getUsers, isAuthenticated, hasRole }}
     >
       {children}
     </AuthContext.Provider>

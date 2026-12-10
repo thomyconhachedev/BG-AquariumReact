@@ -1,12 +1,4 @@
-import { buildDefaultStock, countVariantInCart, stockRemaining, isProductSoldOut } from './stock'
-
-describe('buildDefaultStock', () => {
-  it('crea stock con valores predeterminados', () => {
-    const stock = buildDefaultStock()
-    expect(Object.keys(stock).length).toBeGreaterThan(0)
-    expect(typeof stock['betta-negro']).toBe('number')
-  })
-})
+import { countVariantInCart, stockRemaining, isProductSoldOut } from './stock'
 
 describe('countVariantInCart', () => {
   it('cuenta la cantidad de una variante en el carrito', () => {
@@ -30,6 +22,11 @@ describe('stockRemaining', () => {
     const cart = [{ name: 'Pez Betta - Macho', price: 15000, qty: 2, variantId: 'betta-negro' }]
     const result = stockRemaining(stock, cart, 'betta-negro')
     expect(result).toBe(8)
+  })
+
+  it('trata la variante desconocida como stock 0', () => {
+    const result = stockRemaining({}, [], 'desconocida')
+    expect(result).toBe(0)
   })
 })
 
