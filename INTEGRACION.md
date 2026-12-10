@@ -284,7 +284,7 @@ Las pruebas unitarias de la capa `src/api/` usan `createFetchMock()` (`test-supp
 | `18.204.255.205:8080` | catalog-service | ⚠️ **No responde** (timeout en TCP 8080 y ping) |
 | `44.214.206.100:8080` | order-service | ⚠️ **No responde** (timeout en TCP 8080 y ping) |
 
-> Las tres instancias EC2 no estuvieron accesibles durante la elaboración de este documento. Por esa razón, la evidencia de comunicación presentada en §6.2 proviene de las **pruebas automatizadas** (que ejercitan los endpoints con estado HTTP real) y §6.3 deja el registro en vivo pendiente de re-ejecutar con las instancias activas.
+> **Solución aplicada:** al no ser accesibles las instancias EC2, se levantó el stack **completo en local** para ejecutar la prueba de comunicación real: tres contenedores MySQL 8 (Docker, puertos 3307/3308/3309) y los tres microservicios Spring Boot (puertos 8081/8082/8083), con el frontend apuntando a ellos mediante `VITE_AUTH_URL`, `VITE_CATALOG_URL` y `VITE_ORDER_URL`. Los resultados de §6.4 provienen de esa ejecución.
 
 ### 6.2 Estados HTTP verificados por pruebas automatizadas
 
@@ -346,46 +346,40 @@ Las pruebas unitarias del frontend confirman que la capa `src/api/` emite las pe
 | Un `409` de stock se propaga al modal de error de compra | `Cart.test.jsx` |
 | La sesión se persiste y se relee de `localStorage` | `AuthContext.test.jsx`, `App.test.jsx` |
 
-### 6.4 Registro de comunicación en vivo — pendiente
+### 6.4 Registro de comunicación en vivo
 
-> **Estado:** pendiente de re-ejecución con las tres instancias EC2 activas (ver §6.1).
+**Fecha de la ejecución:** 09-12-2026 · **Entorno:** stack completo en local (MySQL 8 en Docker + 3 microservicios Spring Boot + frontend Vite) · **Método:** las peticiones fueron disparadas por la interfaz real en un navegador (Playwright) contra los servicios, registrando método, ruta, cabecera y código de respuesta.
 
-Para completar esta sección, ejecutar con el backend arriba:
+| # | Método | Ruta | Cabecera | Estado | Resultado observado |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `POST` | `/api/v1/auth/register` | `Content-Type: application/json` | **201** | Usuario creado con rol `ADMIN` (primer registro) |
+| 2 | `POST` | `/api/v1/auth/register` | `Content-Type: application/json` | **201** | Usuario creado con rol `USUARIO` (segundo registro) |
+| 3 | `POST` | `/api/v1/auth/login` | `Content-Type: application/json` | **200** | Devuelve `{ token, tokenType: "Bearer", expiresIn: 86400, user }`; el frontend persiste `{ token, user }` en `localStorage['sesionActiva']` |
+| 4 | `GET` | `/api/v1/users/list` | *sin cabecera* | **403** | Acceso denegado sin token: la autorización por roles funciona |
+| 5 | `GET` | `/api/v1/categories/list` | *público* | **200** | Devuelve las 5 categorías del catálogo |
+| 6 | `GET` | `/api/v1/products/list` | *público* | **200** | Devuelve el catálogo completo (≈14,5 KB con variantes y stock) |
+| 7 | `POST` | `/api/v1/cart/items` | `Authorization: Bearer <jwt>` | **201** | Ítem agregado al carrito; respuesta con `Location: /api/v1/cart/current` |
+| 8 | `GET` | `/api/v1/cart/current` | `Authorization: Bearer <jwt>` | **200** | Devuelve `{ itemsCount: 1, subtotal: 10000, discount: 0, total: 10000 }` |
+| 9 | `POST` | `/api/v1/orders/checkout` | `Authorization: Bearer <jwt>` | **201** | Pedido creado: `ORD-2026-00002`, seguimiento `BGA-MKEJHA`, estado `pendiente`; carrito vaciado |
+| 10 | `DELETE` | `/api/v1/cart/clear` | `Authorization: Bearer <jwt>` | **200** | Carrito vacío devuelto tras la compra |
+| 11 | `GET` | `/api/v1/orders/mine` | `Authorization: Bearer <jwt>` | **200** | Historial del usuario con el pedido recién creado |
+| 12 | `GET` | `/api/v1/admin/orders/list` | `Authorization: Bearer <jwt>` (rol `ADMIN`) | **200** | Listado global de pedidos disponible solo para administrador |
 
-```bash
-# 1. Registrar y obtener token
-curl -s -X POST http://<host-auth>:8080/api/v1/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{"nombre":"Prueba","email":"prueba@bgaquarium.cl","password":"Secreto123"}'
+**Resultado general:** las 12 peticiones respondieron con el código esperado y la interfaz reflejó correctamente cada cambio (carrito con producto, modal de compra exitosa con número de pedido y seguimiento, historial de compras actualizado). La comunicación frontend ↔ backend se verificó de extremo a extremo.
 
-# 2. Listar categorías (público)
-curl -s -i http://<host-catalog>:8080/api/v1/categories/list
-
-# 3. Listar productos (público)
-curl -s -i "http://<host-catalog>:8080/api/v1/products/list?q=betta"
-
-# 4. Carrito (requiere Bearer)
-curl -s -i http://<host-order>:8080/api/v1/cart/current \
-  -H "Authorization: Bearer <token>"
-
-# 5. Checkout (requiere Bearer)
-curl -s -i -X POST http://<host-order>:8080/api/v1/orders/checkout \
-  -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
-  -d '{"nombre":"Prueba","email":"prueba@bgaquarium.cl","direccion":"Av. Siempre Viva 742","telefono":"+56912345678"}'
-
-# 6. Documentación OpenAPI de cada servicio
-curl -s http://<host-auth>:8080/v3/api-docs -o docs/openapi/auth-service.json
-curl -s http://<host-catalog>:8080/v3/api-docs -o docs/openapi/catalog-service.json
-curl -s http://<host-order>:8080/v3/api-docs -o docs/openapi/order-service.json
+**Ejemplo de la respuesta del checkout (punto 9):**
+```json
+{
+  "id": 2, "number": "ORD-2026-00002", "tracking": "BGA-MKEJHA",
+  "status": "pendiente", "subtotal": 10000, "discount": 0, "total": 10000,
+  "itemsCount": 1, "emailUsuario": "admin@bgaquarium.cl",
+  "nombreCliente": "Equipo BG Aquarium",
+  "direccion": "Av. Libertador 1234, Santiago",
+  "date": "09-12-2026 21:15"
+}
 ```
 
-**Campos a registrar por cada petición:** fecha y hora, método, ruta, cabecera enviada, código de estado obtenido, cuerpo de respuesta y observación. Completar la tabla:
-
-| # | Fecha | Método | Ruta | Cabecera | Estado | Resultado | Observación |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | _pendiente_ | | | | | | |
-| 2 | _pendiente_ | | | | | | |
-| 3 | _pendiente_ | | | | | | |
+> **Reproducir esta prueba:** levantar las tres bases con `docker compose up -d` (en `BG-Aquarium-CatalogService`), arrancar cada microservicio con `SERVER_PORT` y `SPRING_DATASOURCE_URL` locales, iniciar el frontend con `VITE_AUTH_URL`/`VITE_CATALOG_URL`/`VITE_ORDER_URL` apuntando a esos puertos y ejecutar `node docs/manual/capturar.mjs`, que recorre el flujo completo de compra y deja las capturas en `docs/img/manual/`.
 
 ---
 
@@ -398,7 +392,7 @@ curl -s http://<host-order>:8080/v3/api-docs -o docs/openapi/order-service.json
 | **Sin Flyway**: el esquema se crea con `ddl-auto=update` | No hay control de versiones del esquema de BD | Pendiente |
 | Rol **`VENDEDOR` no implementado** | Solo existen `ADMIN` y `USUARIO` (+ token `SERVICIO`) | Pendiente |
 | CRUD de producto **sin interfaz en el frontend** | Los endpoints existen pero la UI no los usa | Pendiente |
-| Instancias EC2 **inaccesibles** al 09-12-2026 | No se pudo ejecutar la captura en vivo de §6.4 | Pendiente |
+| Instancias EC2 **inaccesibles** al 09-12-2026 | La prueba de comunicación se ejecutó contra el stack levantado en local (ver §6.1) | Resuelto en local |
 
 ---
 
