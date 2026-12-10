@@ -1,7 +1,6 @@
 import { BrowserRouter } from 'react-router-dom'
 import { AuthProvider } from './contexts/AuthContext'
 import { CartProvider } from './contexts/CartContext'
-import { StockProvider } from './contexts/StockContext'
 import { OrdersProvider } from './contexts/OrdersContext'
 import { AppRouter } from './router/AppRouter'
 
@@ -10,11 +9,9 @@ function App() {
     <BrowserRouter>
       <AuthProvider>
         <CartProvider>
-          <StockProvider>
-            <OrdersProvider>
-              <AppRouter />
-            </OrdersProvider>
-          </StockProvider>
+          <OrdersProvider>
+            <AppRouter />
+          </OrdersProvider>
         </CartProvider>
       </AuthProvider>
     </BrowserRouter>
