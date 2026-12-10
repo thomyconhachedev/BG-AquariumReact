@@ -267,3 +267,12 @@ await probar('m20-shop-movil', () => movil('m20-shop-movil', '/shop', '.product-
 await browser.close()
 console.log(`\nCapturas: ${ok}   Fallidas: ${fail}`)
 console.log(`Salida: ${outDir}`)
+
+// El enunciado exige que cada imagen tenga borde de 1px negro.
+const { spawnSync } = await import('node:child_process')
+const borde = spawnSync(
+  'powershell',
+  ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(here, 'borde.ps1'), '-Carpeta', outDir],
+  { encoding: 'utf8' },
+)
+console.log((borde.stdout || '').trim() || (borde.stderr || '').trim())
